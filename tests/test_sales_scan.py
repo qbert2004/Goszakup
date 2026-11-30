@@ -69,6 +69,21 @@ def test_scan_match_by_enstru_code_only():
     assert res["new"][0]["enstru"] == "265012"
 
 
+def test_scan_target_active_only():
+    lots = [_lot(1, "Любой лот заказчика"), _lot(2, "Завершён", status=350)]
+
+    class FC:
+        def query(self, q, v=None):
+            if "Lots(" in q:
+                bn = (v or {}).get("f", {}).get("customerBin")
+                return {"Lots": lots if bn == "111" else []}
+            return {}
+
+    res = scan.scan_target(FC(), ["111", "222"], code_resolver=CODES)
+    assert [d["lot_number"] for d in res] == ["1-ЗЦП1"]   # только активный статус
+    assert res[0]["name"] == "Любой лот заказчика"
+
+
 def test_scan_respects_seen():
     lots = [_lot(1, "Сервер стоечный")]
     cfg = FilterConfig(keywords=["сервер"], min_sum=0)

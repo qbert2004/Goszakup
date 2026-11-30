@@ -248,6 +248,47 @@ def scan_deals(client, cfg, year, search_terms=None, code_resolver=None, seen_id
     return deals
 
 
+# Трек «Целевые заказчики»: любой активный лот отслеживаемых БИН (кому отправили КП).
+TARGET_STATUSES = {210, 220, 240}
+WATCH_QUERY = """
+query ($f: LotsFiltersInput, $limit: Int) {
+  Lots(filter: $f, limit: $limit) {
+    id lotNumber nameRu amount customerNameRu customerBin trdBuyId pointList enstruList
+    TrdBuy { id numberAnno endDate refBuyStatusId refTradeMethodsId RefTradeMethods { nameRu } }
+  }
+}
+"""
+
+
+def scan_target(client, bins, min_sum=0, code_resolver=None) -> list[dict]:
+    """Активные лоты целевых заказчиков (по БИН). Дедуп против отправленных — в dispatch."""
+    resolve = code_resolver or default_code_resolver(client)
+    out: list[dict] = []
+    local: set = set()
+    for b in bins or []:
+        b = str(b).strip()
+        if not b:
+            continue
+        try:
+            lots = client.query(WATCH_QUERY, {"f": {"customerBin": b}, "limit": PAGE}).get("Lots") or []
+        except Exception:  # noqa: BLE001 — один БИН не должен ронять трек
+            continue
+        for lot in lots:
+            lid = lot.get("id")
+            if lid in local:
+                continue
+            local.add(lid)
+            buy = lot.get("TrdBuy") or {}
+            if buy.get("refBuyStatusId") not in TARGET_STATUSES:
+                continue
+            amt = lot.get("amount")
+            if min_sum and (not isinstance(amt, (int, float)) or amt < min_sum):
+                continue
+            code = next(iter(resolve(lot)), None)
+            out.append(lot_card_data(lot, "target", code))
+    return out
+
+
 def plans_by_month(points: list[dict]) -> dict:
     """Сводка планов по месяцам: {refMonthsId: {count, sum, name}}."""
     agg: dict = defaultdict(lambda: {"count": 0, "sum": 0.0, "name": ""})

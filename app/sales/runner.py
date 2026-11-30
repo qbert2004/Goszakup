@@ -23,7 +23,9 @@ from ..window import ASTANA
 
 log = logging.getLogger("sales")
 
-CATEGORIES = ("new", "failed", "repeat")
+# target первым: лот целевого заказчика идёт в свою ветку, даже если он профильный
+# (dispatch дедуплицирует между категориями в порядке обхода).
+CATEGORIES = ("target", "new", "failed", "repeat")
 
 
 def _mention_user(u: dict) -> str:

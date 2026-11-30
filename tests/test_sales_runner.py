@@ -72,6 +72,14 @@ def test_dispatch_sends_records_dedups(db):
     assert runner.dispatch(results, tg, wb, "-100g", {"new": 839}) == 0
 
 
+def test_dispatch_target_category(db):
+    tg, wb = FakeTG(), FakeWB()
+    n = runner.dispatch({"target": [_card(90)], "new": [], "failed": [], "repeat": []},
+                        tg, wb, "-100g", {"target": 843})
+    assert n == 1 and tg.sent[0]["thread_id"] == 843
+    assert "ЦЕЛЕВОЙ ЗАКАЗЧИК" in tg.sent[0]["text"]
+
+
 def test_callback_take(db):
     tg, wb = FakeTG(), FakeWB()
     runner.dispatch({"new": [_card(5)], "failed": [], "repeat": []}, tg, wb, "-100g", {"new": 839})

@@ -31,6 +31,7 @@ def _topics(s) -> dict:
         "new": s.sales_topic_new or None,
         "failed": s.sales_topic_failed or None,
         "repeat": s.sales_topic_repeat or None,
+        "target": s.sales_topic_target or None,
     }
 
 
@@ -43,6 +44,9 @@ def _scan(s, wb):
     with GoszakupClient(s.goszakup_token) as client:
         terms = scan.build_search_terms(client, cfg)
         results = scan.scan_lots(client, cfg, datetime.now().year, terms)
+        # Трек «целевые заказчики» (КП отправлено) — любой их активный лот.
+        bins = wb.read_target_bins() if s.sales_topic_target else []
+        results["target"] = scan.scan_target(client, bins) if bins else []
     return cfg, results
 
 

@@ -22,6 +22,7 @@ FILTER_TAB = "Настройки_Фильтров"
 FUNNEL_TAB = "Воронка_Лотов"
 DEALS_TAB = "База_Сделок"
 PLANS_TAB = "Планы_Закупок"
+TARGET_TAB = "Целевые_заказчики"
 
 # Человекочитаемая категория для воронки
 CATEGORY_RU = {"new": "Новый", "failed": "Несостоявшийся", "repeat": "Повторный"}
@@ -162,6 +163,19 @@ class Workbook:
 
     def read_filters(self) -> FilterConfig:
         return filter_config_from_values(self._ws(FILTER_TAB).get_all_values())
+
+    def read_target_bins(self) -> list[str]:
+        """БИНы из вкладки «Целевые_заказчики» (колонка A). Нет вкладки -> []."""
+        try:
+            ws = self._sh.worksheet(TARGET_TAB)
+        except Exception:  # noqa: BLE001 — вкладки нет
+            return []
+        bins = []
+        for row in ws.get_all_values()[1:]:
+            val = (str(row[0]).strip() if row else "")
+            if val and val.isdigit():
+                bins.append(val)
+        return bins
 
     def tab_url(self, title: str) -> str:
         """Ссылка на конкретную вкладку (с gid)."""
