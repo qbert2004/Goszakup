@@ -281,6 +281,8 @@ def scan_target(client, bins, min_sum=0, code_resolver=None) -> list[dict]:
             buy = lot.get("TrdBuy") or {}
             if buy.get("refBuyStatusId") not in TARGET_STATUSES:
                 continue
+            if queries.deadline_passed(buy.get("endDate")):
+                continue  # приём уже закончился — не зовём на мёртвый лот
             amt = lot.get("amount")
             if min_sum and (not isinstance(amt, (int, float)) or amt < min_sum):
                 continue

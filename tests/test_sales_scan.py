@@ -19,10 +19,11 @@ class FakeClient:
         return {}
 
 
-def _lot(lid, name, status=220, parent=None, amount=5_000_000, enstru=None, failed=False):
+def _lot(lid, name, status=220, parent=None, amount=5_000_000, enstru=None, failed=False,
+         end_date="2099-12-01 09:00:00"):
     buy = {
         "id": 1000 + lid, "numberAnno": str(1000 + lid),
-        "endDate": "2026-12-01 09:00:00", "parentId": parent, "finYear": 2026,
+        "endDate": end_date, "parentId": parent, "finYear": 2026,
         "refBuyStatusId": None if failed else status,
         "RefTradeMethods": {"nameRu": "ЗЦП"},
         "RefBuyStatus": {"nameRu": "Не состоялась" if failed else "Прием заявок"},
@@ -82,6 +83,35 @@ def test_scan_target_active_only():
     res = scan.scan_target(FC(), ["111", "222"], code_resolver=CODES)
     assert [d["lot_number"] for d in res] == ["1-ЗЦП1"]   # только активный статус
     assert res[0]["name"] == "Любой лот заказчика"
+
+
+def test_scan_excludes_past_deadline():
+    # статус «приём», но дедлайн 2023 -> зависший лот, не показываем
+    lots = [
+        _lot(1, "Сервер свежий"),                                  # дедлайн 2099 -> ок
+        _lot(2, "Сервер старый", end_date="2023-11-22 09:30:00"),  # приём закончился
+    ]
+    cfg = FilterConfig(keywords=["сервер"], min_sum=0)
+    client = FakeClient({"сервер": lots})
+    res = scan.scan_lots(client, cfg, 2026, search_terms=["сервер"], code_resolver=CODES)
+    assert [d["lot_number"] for d in res["new"]] == ["1-ЗЦП1"]
+
+
+def test_scan_target_excludes_past_deadline():
+    lots = [
+        _lot(1, "Живой лот заказчика"),
+        _lot(2, "Протухший лот", end_date="2023-11-22 09:30:00"),
+    ]
+
+    class FC:
+        def query(self, q, v=None):
+            if "Lots(" in q:
+                bn = (v or {}).get("f", {}).get("customerBin")
+                return {"Lots": lots if bn == "111" else []}
+            return {}
+
+    res = scan.scan_target(FC(), ["111"], code_resolver=CODES)
+    assert [d["lot_number"] for d in res] == ["1-ЗЦП1"]
 
 
 def test_scan_respects_seen():

@@ -11,8 +11,19 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
+ASTANA = timezone(timedelta(hours=5))
+
 # Статусы, когда идёт приём: 210 Опубликовано · 220 приём заявок · 240 приём ц/п.
 RECEIVING_STATUSES = {210, 220, 240}
+
+
+def deadline_passed(end_date) -> bool:
+    """Приём уже закончился? Пустой дедлайн — считаем, что нет (не отсекаем)."""
+    if not end_date:
+        return False
+    return str(end_date) <= datetime.now(ASTANA).strftime("%Y-%m-%d %H:%M:%S")
 
 # Страница объявления. old.goszakup убран; основной домен редиректит на новую
 # платформу — ссылку держим здесь одной точкой, чтобы поменять, когда выяснится
@@ -115,6 +126,8 @@ def category(buy: dict, year) -> str | None:
             return "failed"
         return None
     if buy.get("refBuyStatusId") in RECEIVING_STATUSES:
+        if deadline_passed(buy.get("endDate")):
+            return None  # приём уже закончился (старый/зависший лот) — не показываем
         return "repeat" if _has_parent(buy) else "new"
     return None
 
