@@ -197,13 +197,49 @@ def test_menu_free_and_my(db):
 
 def test_daily_summary(db):
     tg, wb = FakeTG(), FakeWB()
+    # repeat-лот автоназначается (статус «Взят в работу»), поэтому только new-лоты «Не назначен»
     runner.dispatch({"new": [_card(70), _card(71)], "repeat": [_card(72)], "failed": []},
                     tg, wb, "-100g", {"new": 839, "repeat": 841})
     runner.handle_callback({"id": "c", "data": "t:70", "from": {"username": "ivan"}}, tg, wb, [])
     txt = runner.daily_summary_text()
     assert "Итоги дня" in txt and "лотов 3" in txt
     assert "повторные 1" in txt
-    assert "Не назначен: 2" in txt and "Взят в работу: 1" in txt
+    # 71 — Не назначен; 70 (взят ivan) и 72 (автоназначен) — Взят в работу
+    assert "Не назначен: 1" in txt and "Взят в работу: 2" in txt
+
+
+def test_dispatch_repeat_auto_assign_round_robin(db):
+    tg, wb = FakeTG(), FakeWB()
+    managers = [
+        {"name": "Мирас", "username": "miras", "user_id": "1"},
+        {"name": "Жибек", "username": "zhibek", "user_id": "2"},
+        {"name": "Арман", "username": "arman", "user_id": "3"},
+    ]
+    results = {"new": [], "failed": [],
+               "repeat": [_card(80), _card(81), _card(82), _card(83)]}
+    runner.dispatch(results, tg, wb, "-100g", {"repeat": 841}, managers=managers)
+    # по кругу: Мирас -> Жибек -> Арман -> снова Мирас
+    assert store.get_card(80)["manager"] == "@miras"
+    assert store.get_card(81)["manager"] == "@zhibek"
+    assert store.get_card(82)["manager"] == "@arman"
+    assert store.get_card(83)["manager"] == "@miras"
+    # у каждого — рабочий статус и клавиатура «Статус ▾» (назначен)
+    assert store.get_card(80)["status"] == "Взят в работу"
+    assert tg.sent[0]["kb"]["inline_keyboard"][0][0]["callback_data"] == "ss:80"
+    # в воронку ушёл ответственный, а не «Не назначен»
+    assert wb.funnel[0][-1] != "Не назначен" or "@miras" in str(wb.funnel[0])
+
+
+def test_dispatch_repeat_rotation_persists(db):
+    tg, wb = FakeTG(), FakeWB()
+    managers = [{"name": n, "username": n.lower()} for n in ("Мирас", "Жибек", "Арман")]
+    runner.dispatch({"repeat": [_card(90)], "new": [], "failed": []},
+                    tg, wb, "-100g", {"repeat": 841}, managers=managers)
+    # следующий проход (новый вызов) продолжает ротацию, а не начинает с нуля
+    runner.dispatch({"repeat": [_card(91)], "new": [], "failed": []},
+                    tg, wb, "-100g", {"repeat": 841}, managers=managers)
+    assert store.get_card(90)["manager"] == "@мирас"
+    assert store.get_card(91)["manager"] == "@жибек"
 
 
 def test_purge_old_cards(db):

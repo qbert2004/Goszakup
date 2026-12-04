@@ -54,7 +54,8 @@ def scan_once(s, tg, wb) -> list[dict]:
     """Один проход: фильтры -> скан -> рассылка -> напоминания. Возвращает менеджеров."""
     cfg, results = _scan(s, wb)
     chg = runner.notify_changes(results, tg)  # reply об изменении сроков по старым карточкам
-    sent = runner.dispatch(results, tg, wb, s.sales_chat_id, _topics(s), send_delay=SEND_DELAY)
+    sent = runner.dispatch(results, tg, wb, s.sales_chat_id, _topics(s),
+                           send_delay=SEND_DELAY, managers=cfg.managers)
     rem = runner.send_reminders(tg)
     log.info(
         "скан: new=%s failed=%s repeat=%s | отправлено %s, изменений %s, напоминаний %s",

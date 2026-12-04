@@ -27,6 +27,40 @@ log = logging.getLogger("sales")
 # (dispatch дедуплицирует между категориями в порядке обхода).
 CATEGORIES = ("target", "new", "failed", "repeat")
 
+# Менеджеры, между которыми ПОВТОРНЫЕ лоты раздаются по кругу (по ТЗ).
+REPEAT_ROTATION = ("Мирас", "Жибек", "Арман")
+_RR_META_KEY = "repeat_rr_idx"
+
+
+def _rotation_managers(managers: list[dict]) -> list[dict]:
+    """Сопоставить имена ротации с менеджерами из таблицы (ради @тега).
+
+    Если имя есть в «Воронка_Лотов»/фильтрах — берём его запись (с username/user_id),
+    чтобы тег работал; если нет — кладём голое имя (тег по @username/id не будет).
+    """
+    out: list[dict] = []
+    for nm in REPEAT_ROTATION:
+        key = nm.strip().lower()
+        found = None
+        for m in managers or []:
+            k = (m.get("name") or "").strip().lower()
+            if k and (k == key or key in k or k in key):
+                found = m
+                break
+        out.append(found or {"name": nm, "username": "", "user_id": ""})
+    return out
+
+
+def _next_repeat_manager(managers: list[dict]) -> dict:
+    """Следующий ответственный по кругу (индекс хранится в sales_meta — переживает рестарт)."""
+    rot = _rotation_managers(managers)
+    try:
+        idx = int(store.get_meta(_RR_META_KEY) or "0")
+    except (TypeError, ValueError):
+        idx = 0
+    store.set_meta(_RR_META_KEY, str((idx + 1) % len(rot)))
+    return rot[idx % len(rot)]
+
 
 def _mention_user(u: dict) -> str:
     """Как записать нажавшего кнопку: @username, иначе имя, иначе id."""
@@ -47,11 +81,13 @@ def _assigned(card: dict) -> bool:
     return bool(card.get("manager")) and card.get("status") != SKIP
 
 
-def dispatch(results: dict, tg, workbook, chat_id, topics: dict, send_delay: float = 0.0) -> int:
+def dispatch(results: dict, tg, workbook, chat_id, topics: dict, send_delay: float = 0.0,
+             managers: list[dict] | None = None) -> int:
     """Разослать найденные лоты по веткам, записать в память и в «Воронка_Лотов».
 
     topics: {"new": thread_id, "failed": ..., "repeat": ...}. send_delay — пауза между
-    отправками (сек), чтобы не упираться в лимиты Telegram. Возвращает число отправленных.
+    отправками (сек), чтобы не упираться в лимиты Telegram. managers — список менеджеров
+    для автоназначения повторных лотов по кругу. Возвращает число отправленных.
     """
     sent = 0
     for category in CATEGORIES:
@@ -63,14 +99,20 @@ def dispatch(results: dict, tg, workbook, chat_id, topics: dict, send_delay: flo
             lot_id = data.get("lot_id")
             if lot_id is None or store.already_sent(lot_id):
                 continue
-            text = cards.build_card(data, category)
+            # Повторные закупки — автоназначение ответственного по кругу (Мирас/Жибек/Арман).
+            auto = _next_repeat_manager(managers) if category == "repeat" else None
+            mgr = mention(auto) if auto else ""
+            status0 = FIRST if auto else NEW
+            text = cards.build_card(dict(data, manager=mgr, status=status0) if auto else data, category)
             try:
-                msg = tg.send_message(chat_id, text, thread_id=thread, reply_markup=main_keyboard(lot_id))
+                msg = tg.send_message(chat_id, text, thread_id=thread,
+                                      reply_markup=main_keyboard(lot_id, assigned=bool(auto)))
             except Exception as exc:  # noqa: BLE001 — один лот не должен ронять рассылку
                 log.warning("не отправил карточку %s: %s", lot_id, exc)
                 continue
-            store.record_card(data, category, chat_id, thread, msg.get("message_id"))
-            rows_funnel.append(sheets.funnel_row(data, category, manager="", status="Не назначен"))
+            store.record_card(data, category, chat_id, thread, msg.get("message_id"),
+                              manager=mgr, status=status0)
+            rows_funnel.append(sheets.funnel_row(data, category, manager=mgr, status=status0))
             sent += 1
             if send_delay:
                 time.sleep(send_delay)

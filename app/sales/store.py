@@ -91,8 +91,9 @@ def already_sent(lot_id) -> bool:
         return c.execute("SELECT 1 FROM sales_cards WHERE lot_id=?", (lot_id,)).fetchone() is not None
 
 
-def record_card(card: dict, category: str, chat_id, thread_id, message_id: int) -> None:
-    """Запомнить отправленную карточку."""
+def record_card(card: dict, category: str, chat_id, thread_id, message_id: int,
+                manager: str = "", status: str = "Не назначен") -> None:
+    """Запомнить отправленную карточку. manager/status — для автоназначения (повторные)."""
     with connect() as c:
         c.execute(
             "INSERT OR REPLACE INTO sales_cards"
@@ -104,7 +105,7 @@ def record_card(card: dict, category: str, chat_id, thread_id, message_id: int) 
                 message_id,
                 f'{card.get("anno", "")} · лот {card.get("lot_number", "")}',
                 card.get("name"), card.get("end_date_raw"),
-                "", "Не назначен", _now_astana(), 0,
+                manager, status, _now_astana(), 0,
                 json.dumps(card, ensure_ascii=False), _now(),
             ),
         )
