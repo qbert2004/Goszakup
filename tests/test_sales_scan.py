@@ -97,6 +97,38 @@ def test_scan_excludes_past_deadline():
     assert [d["lot_number"] for d in res["new"]] == ["1-ЗЦП1"]
 
 
+def test_scan_target_filtered_by_codes():
+    # cfg задан -> остаются только профильные лоты БИНа (наши слова/коды)
+    lots = [
+        _lot(1, "Сервер для МВД"),       # профильный (слово «сервер»)
+        _lot(2, "Канцелярия и бумага"),  # не наш -> отсев
+    ]
+
+    class FC:
+        def query(self, q, v=None):
+            if "Lots(" in q:
+                return {"Lots": lots if (v or {}).get("f", {}).get("customerBin") == "111" else []}
+            return {}
+
+    cfg = FilterConfig(keywords=["сервер"], min_sum=0)
+    res = scan.scan_target(FC(), ["111"], cfg=cfg, code_resolver=CODES)
+    assert [d["lot_number"] for d in res] == ["1-ЗЦП1"]
+
+
+def test_scan_current_unfiltered():
+    # Текущие клиенты: без cfg -> все активные лоты БИНа, без фильтра слов
+    lots = [_lot(1, "Что угодно для МВД"), _lot(2, "Канцелярия")]
+
+    class FC:
+        def query(self, q, v=None):
+            if "Lots(" in q:
+                return {"Lots": lots if (v or {}).get("f", {}).get("customerBin") == "111" else []}
+            return {}
+
+    res = scan.scan_target(FC(), ["111"], cat="current", code_resolver=CODES)
+    assert [d["lot_number"] for d in res] == ["1-ЗЦП1", "2-ЗЦП1"]
+
+
 def test_scan_target_excludes_past_deadline():
     lots = [
         _lot(1, "Живой лот заказчика"),

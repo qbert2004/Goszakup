@@ -23,9 +23,9 @@ from ..window import ASTANA
 
 log = logging.getLogger("sales")
 
-# target первым: лот целевого заказчика идёт в свою ветку, даже если он профильный
+# target/current первыми: лот клиента идёт в свою ветку, даже если он профильный
 # (dispatch дедуплицирует между категориями в порядке обхода).
-CATEGORIES = ("target", "new", "failed", "repeat")
+CATEGORIES = ("current", "target", "new", "failed", "repeat")
 
 # Менеджеры, между которыми ПОВТОРНЫЕ лоты раздаются по кругу (по ТЗ).
 REPEAT_ROTATION = ("Мирас", "Жибек", "Арман")

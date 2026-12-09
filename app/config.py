@@ -77,6 +77,10 @@ class Settings:
     sales_topic_repeat: str = ""   # «Повторные»
     sales_topic_plans: str = ""    # «Планы»
     sales_topic_target: str = ""   # «Целевые заказчики» (КП отправлено) — BIN-трек
+    sales_topic_current: str = ""  # «Текущие клиенты» — BIN-трек, ВСЕ лоты без фильтра
+    # Фильтровать трек «Потенциальные/Целевые» по нашим кодам (ЕНСТРУ/слова).
+    # True -> только профильные лоты целевых БИНов; False -> все их активные лоты.
+    sales_target_filtered: bool = True
     sales_scan_interval_minutes: int = 30
     # Если интервал >= суток — скан раз в день в это время по Астане («ЧЧ:ММ»).
     sales_scan_at: str = "09:00"

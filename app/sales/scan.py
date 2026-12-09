@@ -260,8 +260,13 @@ query ($f: LotsFiltersInput, $limit: Int) {
 """
 
 
-def scan_target(client, bins, min_sum=0, code_resolver=None) -> list[dict]:
-    """Активные лоты целевых заказчиков (по БИН). Дедуп против отправленных — в dispatch."""
+def scan_target(client, bins, min_sum=0, code_resolver=None, cfg=None, cat="target") -> list[dict]:
+    """Активные лоты заказчиков по БИН. Дедуп против отправленных — в dispatch.
+
+    cfg=None (по умолчанию) — ВСЕ активные лоты БИНа (трек «Текущие клиенты» и
+    безфильтровый режим «Целевых»). cfg задан — оставляем только профильные лоты
+    (наши ЕНСТРУ/ключевые слова), как в scan_lots. cat — категория карточки.
+    """
     resolve = code_resolver or default_code_resolver(client)
     out: list[dict] = []
     local: set = set()
@@ -286,8 +291,12 @@ def scan_target(client, bins, min_sum=0, code_resolver=None) -> list[dict]:
             amt = lot.get("amount")
             if min_sum and (not isinstance(amt, (int, float)) or amt < min_sum):
                 continue
-            code = next(iter(resolve(lot)), None)
-            out.append(lot_card_data(lot, "target", code))
+            codes = resolve(lot)
+            if cfg is not None and not cfg.passes(lot.get("nameRu"), codes, amt):
+                continue  # «по нашим кодам»: не профильный лот целевого БИНа — мимо
+            code = (next(iter(codes & cfg.enstru), None) if cfg is not None else None) \
+                or next(iter(codes), None)
+            out.append(lot_card_data(lot, cat, code))
     return out
 
 

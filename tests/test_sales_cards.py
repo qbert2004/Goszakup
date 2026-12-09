@@ -44,6 +44,10 @@ def test_failed_card_header():
     assert "НЕ СОСТОЯЛАСЬ" in build_card(_data(), "failed")
 
 
+def test_current_client_card_header():
+    assert "ТЕКУЩИЙ КЛИЕНТ" in build_card(_data(), "current")
+
+
 def test_responsible_line_assigned_and_skip():
     assert responsible_line("@ivan") == "👤 @ivan · 🟢 Взят в работу"
     assert responsible_line("@ivan", "Заявка подана") == "👤 @ivan · 🟢 Заявка подана"

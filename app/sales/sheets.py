@@ -23,6 +23,7 @@ FUNNEL_TAB = "Воронка_Лотов"
 DEALS_TAB = "База_Сделок"
 PLANS_TAB = "Планы_Закупок"
 TARGET_TAB = "Целевые_заказчики"
+CURRENT_TAB = "Текущие_Клиенты"
 
 # Человекочитаемая категория для воронки
 CATEGORY_RU = {"new": "Новый", "failed": "Несостоявшийся", "repeat": "Повторный"}
@@ -164,10 +165,10 @@ class Workbook:
     def read_filters(self) -> FilterConfig:
         return filter_config_from_values(self._ws(FILTER_TAB).get_all_values())
 
-    def read_target_bins(self) -> list[str]:
-        """БИНы из вкладки «Целевые_заказчики» (колонка A). Нет вкладки -> []."""
+    def _read_bins(self, tab: str) -> list[str]:
+        """БИНы из колонки A вкладки (первая строка — шапка). Нет вкладки -> []."""
         try:
-            ws = self._sh.worksheet(TARGET_TAB)
+            ws = self._sh.worksheet(tab)
         except Exception:  # noqa: BLE001 — вкладки нет
             return []
         bins = []
@@ -176,6 +177,14 @@ class Workbook:
             if val and val.isdigit():
                 bins.append(val)
         return bins
+
+    def read_target_bins(self) -> list[str]:
+        """БИНы «Целевые_заказчики» (потенциальные клиенты, КП отправлено)."""
+        return self._read_bins(TARGET_TAB)
+
+    def read_current_bins(self) -> list[str]:
+        """БИНы «Текущие_Клиенты» (действующие клиенты — мониторим все их лоты)."""
+        return self._read_bins(CURRENT_TAB)
 
     def tab_url(self, title: str) -> str:
         """Ссылка на конкретную вкладку (с gid)."""
