@@ -2,7 +2,16 @@
 
 from app.sales.sheets import (
     filter_config_from_values, funnel_row, plan_row, _hyperlink, CATEGORY_RU,
+    normalize_bin,
 )
+
+
+def test_normalize_bin_restores_stripped_zero():
+    assert normalize_bin("91040010927") == "091040010927"   # срезанный ноль восстановлен
+    assert normalize_bin("091040010927") == "091040010927"  # уже 12 цифр — без изменений
+    assert normalize_bin("960340000514") == "960340000514"  # без ведущего нуля — как есть
+    assert normalize_bin(91040010927) == "091040010927"     # пришло числом
+    assert normalize_bin("не бин") == "не бин"               # не цифры — не трогаем
 
 
 def test_filter_config_from_values():

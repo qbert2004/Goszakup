@@ -25,6 +25,13 @@ PLANS_TAB = "Планы_Закупок"
 TARGET_TAB = "Целевые_заказчики"
 CURRENT_TAB = "Текущие_Клиенты"
 
+
+def normalize_bin(val) -> str:
+    """БИН/ИИН в РК всегда 12 цифр. Если Google Sheets срезал ведущий ноль
+    (ячейка формата «Авто»), значение приходит в 11 цифр — доливаем нули слева."""
+    s = str(val).strip()
+    return s.zfill(12) if s.isdigit() and 0 < len(s) < 12 else s
+
 # Человекочитаемая категория для воронки
 CATEGORY_RU = {"new": "Новый", "failed": "Несостоявшийся", "repeat": "Повторный"}
 
@@ -175,7 +182,7 @@ class Workbook:
         for row in ws.get_all_values()[1:]:
             val = (str(row[0]).strip() if row else "")
             if val and val.isdigit():
-                bins.append(val)
+                bins.append(normalize_bin(val))
         return bins
 
     def read_target_bins(self) -> list[str]:
