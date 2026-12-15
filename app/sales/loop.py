@@ -129,6 +129,21 @@ def _next_scan_delay(s) -> float:
     return max(s.sales_scan_interval_minutes, 5) * 60
 
 
+def _scan_time_passed(s, now=None) -> bool:
+    """Наступило ли сегодня время суточного скана (sales_scan_at) по Астане.
+
+    Для не-суточного режима или без заданного времени — True (ограничения нет).
+    """
+    if not (s.sales_scan_interval_minutes >= 1440 and s.sales_scan_at):
+        return True
+    try:
+        hour, minute = (int(x) for x in s.sales_scan_at.split(":"))
+    except (ValueError, TypeError):
+        return True
+    now = now or datetime.now(ASTANA)
+    return now >= now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+
+
 def _daily_loop() -> None:
     try:
         daily_once()  # прогон на старте: планы/сделки появляются сразу, не ждут ночи
@@ -201,13 +216,20 @@ def run() -> None:
         first = True
         while True:
             s0 = config.load()
-            # В суточном режиме НЕ сканируем на старте — ждём ближайших sales_scan_at,
-            # чтобы карточки шли строго раз в день в заданное время (а не при рестарте).
+            # В суточном режиме на старте обычно НЕ сканируем — ждём ближайших
+            # sales_scan_at, чтобы карточки шли строго раз в день (а не при каждом
+            # рестарте). ИСКЛЮЧЕНИЕ — догоняем пропущенный день: если сегодня ещё
+            # не сканировали И время скана уже прошло (напр. рестарт после 09:00),
+            # сканируем сразу, иначе день был бы молчаливо потерян.
             if first and s0.sales_scan_interval_minutes >= 1440:
-                time.sleep(_next_scan_delay(s0))
+                today = datetime.now(ASTANA).strftime("%Y-%m-%d")
+                missed = store.get_meta("last_scan_date") != today and _scan_time_passed(s0)
+                if not missed:
+                    time.sleep(_next_scan_delay(s0))
             first = False
             try:
                 managers_box["m"] = scan_once(config.load(), tg, wb)
+                store.set_meta("last_scan_date", datetime.now(ASTANA).strftime("%Y-%m-%d"))
             except Exception as exc:  # noqa: BLE001 — сбой прохода не роняет петлю
                 log.warning("скан упал: %s", exc)
             time.sleep(_next_scan_delay(config.load()))
