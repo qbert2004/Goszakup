@@ -138,23 +138,24 @@ def _has_parent(buy: dict) -> bool:
     return bool(pid) and str(pid) not in ("0", "")
 
 
-def category(lot: dict, year) -> str | None:
+def category(lot: dict, year=None) -> str | None:
     """Категория ЛОТА: new | failed | repeat | None.
 
-      * failed — лот не состоялся (Lots.refLotStatusId=370), ПЕРВИЧНЫЙ (без родителя
-                 у закупки), текущего года;
+      * failed — лот не состоялся (Lots.refLotStatusId=370) и ПЕРВИЧНЫЙ (без родителя
+                 у закупки). Свежесть задаётся окном по дате итогов в scan_lots.
       * repeat — идёт приём и есть родительская закупка;
       * new    — идёт приём, родителя нет;
-      * None   — не интересен (состоялся, отменён, итоги подведены, не тот год и т.п.).
+      * None   — не интересен (состоялся, отменён, итоги подведены и т.п.).
 
     Принимает ВЕСЬ лот (не только TrdBuy): признак «не состоялась» — на уровне лота,
-    а повторность/приём — на уровне объявления (TrdBuy).
+    а повторность/приём — на уровне объявления (TrdBuy). `year` не используется:
+    площадка отдаёт finYear СПИСКОМ ([2026]/[2027]/несколько лет), и под конец года
+    много свежих провалов с бюджетом следующего года — по году их отсекать нельзя,
+    актуальность решает окно свежести (failed_too_old по itogiDatePublic).
     """
     buy = lot.get("TrdBuy") or {}
     if lot.get("refLotStatusId") == FAILED_LOT_STATUS:
-        if not _has_parent(buy) and str(buy.get("finYear")) == str(year):
-            return "failed"
-        return None
+        return None if _has_parent(buy) else "failed"
     if buy.get("refBuyStatusId") in RECEIVING_STATUSES:
         if deadline_passed(buy.get("endDate")):
             return None  # приём уже закончился (старый/зависший лот) — не показываем

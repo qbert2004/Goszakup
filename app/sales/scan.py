@@ -104,7 +104,7 @@ def scan_lots(client, cfg, year, search_terms, seen=None, code_resolver=None,
                 if lid in local_seen or lid in seen:
                     continue
                 local_seen.add(lid)
-                cat = category(lot, year)
+                cat = category(lot)
                 if cat not in results:
                     continue
                 if cat == "failed" and queries.failed_too_old(

@@ -28,18 +28,15 @@ def test_repeat_lot_has_parent():
     assert category(_lot(status_id=220, parent=17900000), 2026) == "repeat"
 
 
-def test_failed_primary_current_year():
-    # лотовый статус 370 = «Закупка не состоялась»
-    assert category(_lot(lot_status=370, year=2026), 2026) == "failed"
-
-
-def test_failed_but_not_current_year_is_none():
-    assert category(_lot(lot_status=370, year=2025), 2026) is None
+def test_failed_primary():
+    # лотовый статус 370 = «Закупка не состоялась», первичный -> failed (год не важен)
+    assert category(_lot(lot_status=370, year=2026)) == "failed"
+    assert category(_lot(lot_status=370, year=2027)) == "failed"  # бюджет след. года — тоже наш
 
 
 def test_failed_but_has_parent_is_none():
     # несостоявшийся, но вторичный (есть родитель) — не наш «первый» случай
-    assert category(_lot(lot_status=370, parent=123, year=2026), 2026) is None
+    assert category(_lot(lot_status=370, parent=123)) is None
 
 
 def test_completed_lot_status_is_none():
