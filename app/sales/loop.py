@@ -20,6 +20,7 @@ from .. import config
 from ..goszakup import GoszakupClient
 from ..window import ASTANA
 from . import cards, runner, scan, sheets, store
+from .filters import FilterConfig
 from .sheets import Workbook
 from .tg import Telegram, month_menu_keyboard
 
@@ -33,6 +34,7 @@ def _topics(s) -> dict:
         "repeat": s.sales_topic_repeat or None,
         "target": s.sales_topic_target or None,
         "current": s.sales_topic_current or None,
+        "miras": s.sales_topic_miras or None,
     }
 
 
@@ -56,6 +58,13 @@ def _scan(s, wb):
         cur = wb.read_current_bins() if s.sales_topic_current else []
         results["current"] = scan.scan_target(
             client, cur, min_sum=s.sales_current_min_sum, cat="current") if cur else []
+        # Личный трек Мираса: его БИНы, но только лоты под его список ЕНСТРУ-кодов.
+        results["miras"] = []
+        if s.sales_topic_miras:
+            mbins, mcodes = wb.read_miras()
+            if mbins and mcodes:
+                mcfg = FilterConfig.from_columns(ktru_col=mcodes)
+                results["miras"] = scan.scan_target(client, mbins, cfg=mcfg, cat="miras")
     return cfg, results
 
 

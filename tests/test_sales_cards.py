@@ -48,6 +48,10 @@ def test_current_client_card_header():
     assert "ТЕКУЩИЙ КЛИЕНТ" in build_card(_data(), "current")
 
 
+def test_miras_card_header():
+    assert "ЛОТ МИРАСА" in build_card(_data(), "miras")
+
+
 def test_responsible_line_assigned_and_skip():
     assert responsible_line("@ivan") == "👤 @ivan · 🟢 Взят в работу"
     assert responsible_line("@ivan", "Заявка подана") == "👤 @ivan · 🟢 Заявка подана"

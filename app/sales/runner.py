@@ -25,7 +25,7 @@ log = logging.getLogger("sales")
 
 # target/current первыми: лот клиента идёт в свою ветку, даже если он профильный
 # (dispatch дедуплицирует между категориями в порядке обхода).
-CATEGORIES = ("current", "target", "new", "failed", "repeat")
+CATEGORIES = ("current", "target", "miras", "new", "failed", "repeat")
 
 # Менеджеры, между которыми ПОВТОРНЫЕ лоты раздаются по кругу (по ТЗ).
 REPEAT_ROTATION = ("Мирас", "Жибек", "Арман")

@@ -24,6 +24,7 @@ DEALS_TAB = "База_Сделок"
 PLANS_TAB = "Планы_Закупок"
 TARGET_TAB = "Целевые_заказчики"
 CURRENT_TAB = "Текущие_Клиенты"
+MIRAS_TAB = "Мирас"
 
 
 def normalize_bin(val) -> str:
@@ -192,6 +193,25 @@ class Workbook:
     def read_current_bins(self) -> list[str]:
         """БИНы «Текущие_Клиенты» (действующие клиенты — мониторим все их лоты)."""
         return self._read_bins(CURRENT_TAB)
+
+    def read_miras(self) -> tuple[list[str], list[str]]:
+        """Личный трек Мираса: БИНы (колонка A) + ЕНСТРУ-коды-фильтр (колонка B).
+
+        Столбцы разной длины (БИНов мало, кодов много) — читаем независимо.
+        """
+        try:
+            ws = self._sh.worksheet(MIRAS_TAB)
+        except Exception:  # noqa: BLE001 — вкладки нет
+            return [], []
+        bins, codes = [], []
+        for row in ws.get_all_values()[1:]:
+            a = str(row[0]).strip() if len(row) >= 1 else ""
+            b = str(row[1]).strip() if len(row) >= 2 else ""
+            if a.isdigit():
+                bins.append(normalize_bin(a))
+            if b:
+                codes.append(b)
+        return bins, codes
 
     def tab_url(self, title: str) -> str:
         """Ссылка на конкретную вкладку (с gid)."""

@@ -78,6 +78,7 @@ class Settings:
     sales_topic_plans: str = ""    # «Планы»
     sales_topic_target: str = ""   # «Целевые заказчики» (КП отправлено) — BIN-трек
     sales_topic_current: str = ""  # «Текущие клиенты» — BIN-трек, ВСЕ лоты без фильтра
+    sales_topic_miras: str = ""    # «Лоты Мираса» — BIN-трек с личным списком ЕНСТРУ-кодов
     # Фильтровать трек «Потенциальные/Целевые» по нашим кодам (ЕНСТРУ/слова).
     # True -> только профильные лоты целевых БИНов; False -> все их активные лоты.
     sales_target_filtered: bool = True
