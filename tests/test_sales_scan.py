@@ -115,6 +115,21 @@ def test_scan_target_filtered_by_codes():
     assert [d["lot_number"] for d in res] == ["1-ЗЦП1"]
 
 
+def test_scan_target_min_sum():
+    # порог суммы отсекает мелкие лоты (трек «Текущие клиенты», 3 млн)
+    lots = [_lot(1, "Крупный лот", amount=5_000_000),
+            _lot(2, "Мелкий лот", amount=500_000)]
+
+    class FC:
+        def query(self, q, v=None):
+            if "Lots(" in q:
+                return {"Lots": lots if (v or {}).get("f", {}).get("customerBin") == "111" else []}
+            return {}
+
+    res = scan.scan_target(FC(), ["111"], min_sum=3_000_000, cat="current", code_resolver=CODES)
+    assert [d["lot_number"] for d in res] == ["1-ЗЦП1"]
+
+
 def test_scan_current_unfiltered():
     # Текущие клиенты: без cfg -> все активные лоты БИНа, без фильтра слов
     lots = [_lot(1, "Что угодно для МВД"), _lot(2, "Канцелярия")]

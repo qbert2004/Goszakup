@@ -50,9 +50,11 @@ def _scan(s, wb):
         bins = wb.read_target_bins() if s.sales_topic_target else []
         tcfg = cfg if s.sales_target_filtered else None
         results["target"] = scan.scan_target(client, bins, cfg=tcfg) if bins else []
-        # Трек «Текущие клиенты» (действующие клиенты) — ВСЕ их активные лоты, без фильтра.
+        # Трек «Текущие клиенты» (действующие клиенты) — все их активные лоты без
+        # фильтра слов, но не мельче порога sales_current_min_sum.
         cur = wb.read_current_bins() if s.sales_topic_current else []
-        results["current"] = scan.scan_target(client, cur, cat="current") if cur else []
+        results["current"] = scan.scan_target(
+            client, cur, min_sum=s.sales_current_min_sum, cat="current") if cur else []
     return cfg, results
 
 
