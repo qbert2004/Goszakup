@@ -83,6 +83,9 @@ class Settings:
     sales_target_filtered: bool = True
     # Минимальная сумма лота для трека «Текущие клиенты», тенге. 0 = без порога.
     sales_current_min_sum: float = 3_000_000
+    # Окно свежести для ветки «Несостоявшиеся», дней (по itogiDatePublic).
+    # Старше — в ветку не шлём (иначе вывалится весь годовой архив провалов). 0 = без окна.
+    sales_failed_recent_days: int = 14
     sales_scan_interval_minutes: int = 30
     # Если интервал >= суток — скан раз в день в это время по Астане («ЧЧ:ММ»).
     sales_scan_at: str = "09:00"

@@ -73,8 +73,14 @@ def lot_card_data(lot: dict, cat: str, code: str | None = None) -> dict:
     return data
 
 
-def scan_lots(client, cfg, year, search_terms, seen=None, code_resolver=None) -> dict:
-    """Собрать и классифицировать лоты. Возвращает {new|failed|repeat: [card_data]}."""
+def scan_lots(client, cfg, year, search_terms, seen=None, code_resolver=None,
+              failed_recent_days=None) -> dict:
+    """Собрать и классифицировать лоты. Возвращает {new|failed|repeat: [card_data]}.
+
+    failed_recent_days — окно свежести для несостоявшихся (по itogiDatePublic):
+    старше окна в ветку не идут (иначе вывалится весь годовой архив провалов).
+    None/0 — без окна.
+    """
     seen = set(seen or [])
     resolve = code_resolver or default_code_resolver(client)
     results: dict[str, list] = {"new": [], "failed": [], "repeat": []}
@@ -98,9 +104,12 @@ def scan_lots(client, cfg, year, search_terms, seen=None, code_resolver=None) ->
                 if lid in local_seen or lid in seen:
                     continue
                 local_seen.add(lid)
-                cat = category(lot.get("TrdBuy") or {}, year)
+                cat = category(lot, year)
                 if cat not in results:
                     continue
+                if cat == "failed" and queries.failed_too_old(
+                        lot.get("TrdBuy") or {}, failed_recent_days):
+                    continue  # несостоявшийся, но давно — не актуален
                 codes = resolve(lot)
                 if not cfg.passes(lot.get("nameRu"), codes, lot.get("amount")):
                     continue

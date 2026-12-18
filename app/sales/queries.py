@@ -18,12 +18,37 @@ ASTANA = timezone(timedelta(hours=5))
 # Статусы, когда идёт приём: 210 Опубликовано · 220 приём заявок · 240 приём ц/п.
 RECEIVING_STATUSES = {210, 220, 240}
 
+# Статус ЛОТА 370 = «Закупка не состоялась», 360 = «Закупка состоялась».
+# В статусе ОБЪЯВЛЕНИЯ (TrdBuy.RefBuyStatus) значения «не состоялась» НЕТ — там
+# только «Завершено» (350), которое покрывает и состоявшиеся, и нет. Поэтому
+# несостоявшиеся ловим по лотовому Lots.refLotStatusId, а не по тексту статуса.
+FAILED_LOT_STATUS = 370
+
 
 def deadline_passed(end_date) -> bool:
     """Приём уже закончился? Пустой дедлайн — считаем, что нет (не отсекаем)."""
     if not end_date:
         return False
     return str(end_date) <= datetime.now(ASTANA).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def failed_too_old(buy: dict, max_days) -> bool:
+    """Несостоявшийся лот старше окна свежести (по itogiDatePublic / endDate)?
+
+    max_days=0/None — окна нет (ничего не отсекаем). Нет даты — не отсекаем.
+    Нужно, чтобы в ветку «Несостоявшиеся» шли только свежие провалившиеся закупки
+    (под них есть смысл готовиться к перезапуску), а не весь годовой архив.
+    """
+    if not max_days:
+        return False
+    d = buy.get("itogiDatePublic") or buy.get("endDate")
+    if not d:
+        return False
+    try:
+        dt = datetime.strptime(str(d)[:10], "%Y-%m-%d").date()
+    except (ValueError, TypeError):
+        return False
+    return dt < (datetime.now(ASTANA) - timedelta(days=max_days)).date()
 
 # Страница объявления. old.goszakup убран; основной домен редиректит на новую
 # платформу — ссылку держим здесь одной точкой, чтобы поменять, когда выяснится
@@ -41,6 +66,7 @@ query ($f: LotsFiltersInput, $limit: Int, $after: Int) {
   Lots(filter: $f, limit: $limit, after: $after) {
     id
     lotNumber
+    refLotStatusId
     nameRu
     amount
     customerNameRu
@@ -112,16 +138,20 @@ def _has_parent(buy: dict) -> bool:
     return bool(pid) and str(pid) not in ("0", "")
 
 
-def category(buy: dict, year) -> str | None:
-    """Категория закупки по её TrdBuy: new | failed | repeat | None.
+def category(lot: dict, year) -> str | None:
+    """Категория ЛОТА: new | failed | repeat | None.
 
-      * failed — статус «не состоялась», ПЕРВИЧНАЯ (без родителя), текущего года;
+      * failed — лот не состоялся (Lots.refLotStatusId=370), ПЕРВИЧНЫЙ (без родителя
+                 у закупки), текущего года;
       * repeat — идёт приём и есть родительская закупка;
       * new    — идёт приём, родителя нет;
-      * None   — нам не интересна (итоги подведены, отменена, не тот год и т.п.).
+      * None   — не интересен (состоялся, отменён, итоги подведены, не тот год и т.п.).
+
+    Принимает ВЕСЬ лот (не только TrdBuy): признак «не состоялась» — на уровне лота,
+    а повторность/приём — на уровне объявления (TrdBuy).
     """
-    status_name = ((buy.get("RefBuyStatus") or {}).get("nameRu") or "").lower()
-    if "не состоял" in status_name:
+    buy = lot.get("TrdBuy") or {}
+    if lot.get("refLotStatusId") == FAILED_LOT_STATUS:
         if not _has_parent(buy) and str(buy.get("finYear")) == str(year):
             return "failed"
         return None

@@ -24,12 +24,15 @@ def _lot(lid, name, status=220, parent=None, amount=5_000_000, enstru=None, fail
     buy = {
         "id": 1000 + lid, "numberAnno": str(1000 + lid),
         "endDate": end_date, "parentId": parent, "finYear": 2026,
-        "refBuyStatusId": None if failed else status,
+        "refBuyStatusId": status,
+        "itogiDatePublic": "2099-12-01 09:00:00",  # «свежий» — окно не отсекает
         "RefTradeMethods": {"nameRu": "ЗЦП"},
-        "RefBuyStatus": {"nameRu": "Не состоялась" if failed else "Прием заявок"},
+        "RefBuyStatus": {"nameRu": "Завершено" if failed else "Прием заявок"},
     }
     return {
-        "id": lid, "lotNumber": f"{lid}-ЗЦП1", "nameRu": name, "amount": amount,
+        "id": lid, "lotNumber": f"{lid}-ЗЦП1",
+        "refLotStatusId": 370 if failed else status,  # 370 = «не состоялась» (уровень лота)
+        "nameRu": name, "amount": amount,
         "customerNameRu": "ТОО Тест", "customerBin": "123456789012",
         "trdBuyId": 1000 + lid, "pointList": [], "enstruList": [enstru] if enstru else [],
         "TrdBuy": buy,
@@ -58,6 +61,18 @@ def test_scan_classifies_filters_dedups():
     assert all(d["name"] != "Мебель офисная" for lst in res.values() for d in lst)
     # у повторного есть ссылка на родителя
     assert "parent_url" in res["repeat"][0] and "99" in res["repeat"][0]["parent_url"]
+
+
+def test_scan_failed_recency_window():
+    # несостоявшиеся: старый по itogiDatePublic отсекается окном, свежий остаётся
+    old = _lot(1, "Сервер старый провал", failed=True)
+    old["TrdBuy"]["itogiDatePublic"] = "2020-01-01 09:00:00"
+    fresh = _lot(2, "Сервер свежий провал", failed=True)  # itogi в фикстуре «свежий»
+    cfg = FilterConfig(keywords=["сервер"], min_sum=0)
+    client = FakeClient({"сервер": [old, fresh]})
+    res = scan.scan_lots(client, cfg, 2026, search_terms=["сервер"],
+                         code_resolver=CODES, failed_recent_days=14)
+    assert [d["lot_number"] for d in res["failed"]] == ["2-ЗЦП1"]
 
 
 def test_scan_match_by_enstru_code_only():

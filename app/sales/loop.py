@@ -44,7 +44,8 @@ def _scan(s, wb):
     cfg = wb.read_filters()
     with GoszakupClient(s.goszakup_token) as client:
         terms = scan.build_search_terms(client, cfg)
-        results = scan.scan_lots(client, cfg, datetime.now().year, terms)
+        results = scan.scan_lots(client, cfg, datetime.now().year, terms,
+                                 failed_recent_days=s.sales_failed_recent_days)
         # Трек «Целевые/потенциальные заказчики» (КП отправлено). По флагу —
         # только профильные лоты (наши коды) или все активные лоты БИНа.
         bins = wb.read_target_bins() if s.sales_topic_target else []
