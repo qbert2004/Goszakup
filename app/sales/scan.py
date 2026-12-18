@@ -262,7 +262,7 @@ TARGET_STATUSES = {210, 220, 240}
 WATCH_QUERY = """
 query ($f: LotsFiltersInput, $limit: Int) {
   Lots(filter: $f, limit: $limit) {
-    id lotNumber nameRu amount customerNameRu customerBin trdBuyId pointList enstruList
+    id lotNumber nameRu amount customerNameRu customerBin trdBuyId pointList enstruList refLotStatusId
     TrdBuy { id numberAnno endDate refBuyStatusId refTradeMethodsId RefTradeMethods { nameRu } }
   }
 }
@@ -283,18 +283,26 @@ def scan_target(client, bins, min_sum=0, code_resolver=None, cfg=None, cat="targ
         b = str(b).strip()
         if not b:
             continue
-        try:
-            lots = client.query(WATCH_QUERY, {"f": {"customerBin": b}, "limit": PAGE}).get("Lots") or []
-        except Exception:  # noqa: BLE001 — один БИН не должен ронять трек
-            continue
+        # Тянем лоты СРАЗУ по активным лотовым статусам: без фильтра площадка отдаёт
+        # «первые 200» (старые, закрытые), и у крупных заказчиков (тысячи лотов)
+        # активные вообще не попадали в выборку -> трек молчал.
+        lots: list[dict] = []
+        for st in queries.RECEIVING_STATUSES:
+            try:
+                page = client.query(
+                    WATCH_QUERY, {"f": {"customerBin": b, "refLotStatusId": st}, "limit": PAGE},
+                ).get("Lots") or []
+            except Exception:  # noqa: BLE001 — один статус/БИН не должен ронять трек
+                continue
+            lots.extend(page)
         for lot in lots:
             lid = lot.get("id")
             if lid in local:
                 continue
             local.add(lid)
+            if lot.get("refLotStatusId") not in queries.RECEIVING_STATUSES:
+                continue  # идёт приём заявок (статус на уровне лота)
             buy = lot.get("TrdBuy") or {}
-            if buy.get("refBuyStatusId") not in TARGET_STATUSES:
-                continue
             if queries.deadline_passed(buy.get("endDate")):
                 continue  # приём уже закончился — не зовём на мёртвый лот
             amt = lot.get("amount")
